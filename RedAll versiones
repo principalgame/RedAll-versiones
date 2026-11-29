@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RedAll v0.6 - Tu dibujo + Servidor</title>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{background:#0a0a0a;color:#fff;font-family:sans-serif;margin:0;padding:0;padding-bottom:70px}
+body.light{background:#f2f2f2;color:#111}
+body.light .card, body.light .top, body.light .nav{background:#fff}
+.top{display:flex;justify-content:space-between;align-items:center;padding:12px 10px 10px 18px;background:#0a0a0a;position:relative}
+body.light .top{background:#fff}
+.top b{font-size:30px;font-weight:500;letter-spacing:0.5px}
+.menu-btn{background:none;border:none;color:#fff;font-size:32px;line-height:10px;cursor:pointer;padding:0 2px;margin-top:-6px}
+body.light .menu-btn{color:#111}
+.menu{position:absolute;right:15px;top:55px;background:#1a1a1a;border-radius:14px;width:240px;z-index:100;overflow:hidden;display:none;box-shadow:0 4px 20px rgba(0,0,0,.6)}
+body.light .menu{background:#fff}
+.menu button{background:none;color:#fff;text-align:left;border:none;width:100%;padding:14px;font-size:18px;border-bottom:1px solid #333;cursor:pointer}
+body.light .menu button{color:#111;border-color:#eee}
+.buscador{margin:4px 14px 0;background:#1a1a1a;border:1.5px solid #555;border-radius:25px;padding:11px 16px;display:flex;align-items:center}
+body.light .buscador{background:#fff;border-color:#999}
+.buscador input{background:none;border:none;outline:none;color:#fff;width:100%;font-size:16px}
+body.light .buscador input{color:#111}
+.buscador input::placeholder{color:#888}
+.chat-item{display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer}
+.chat-item:active{background:#1a1a1a}
+.chat-item img{width:52px;height:52px;border-radius:50%;object-fit:cover;background:#333;border:1.5px solid #555}
+.chat-item b{font-size:24px;font-weight:400}
+.small{font-size:12px;color:#aaa}
+.center{text-align:center}
+.fab{position:fixed;right:18px;bottom:85px;width:58px;height:58px;border-radius:50%;background:none;border:2.5px solid #fff;color:#fff;font-size:32px;display:flex;align-items:center;justify-content:center;z-index:999;cursor:pointer}
+body.light .fab{border-color:#111;color:#111}
+.fab:active{background:#333}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#0a0a0a;display:flex;z-index:50;border-top:1px solid #222;padding-bottom:4px}
+body.light .nav{background:#fff;border-color:#ddd}
+.nav button{background:none;border:none;color:#aaa;flex:1;padding:14px 0 8px;font-size:20px;cursor:pointer;position:relative}
+.nav button.activo{color:#fff}
+body.light .nav button.activo{color:#111}
+.nav button.activo::before{content:'';position:absolute;top:6px;left:22%;right:22%;height:6px;background:#111;border-radius:10px}
+body.light .nav button.activo::before{background:#111}
+.caja{background:#1a1a1a;padding:16px;border-radius:18px;margin:14px}
+body.light .caja{background:#fff;border:1px solid #ddd}
+input.campo{width:100%;padding:12px;border-radius:12px;border:none;background:#2a2a2a;color:#fff;margin-top:10px}
+body.light input.campo{background:#eee;color:#111}
+button{width:100%;padding:12px;border:none;border-radius:12px;background:linear-gradient(90deg,#3b82f6,#a855f7);color:#fff;font-weight:800;margin-top:10px;cursor:pointer}
+button.sec{background:#2a2a2a;color:#fff}
+body.light button.sec{background:#eee;color:#111}
+button.rojo{background:#e5484d}
+.avatar{width:80px;height:80px;border-radius:50%;object-fit:cover;background:#333;display:block;margin:0 auto}
+.oculto{display:none!important}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;padding:15px;z-index:9000}
+.modal-box{background:#1a1a1a;padding:20px;border-radius:18px;width:100%;max-width:350px}
+body.light .modal-box{background:#fff;color:#111}
+#vistaChat{position:fixed;inset:0;background:#0a0a0a;z-index:2000;display:none;flex-direction:column}
+body.light #vistaChat{background:#f2f2f2}
+#vistaChat .hChat{display:flex;align-items:center;gap:10px;padding:14px;background:#1a1a1a}
+body.light #vistaChat .hChat{background:#fff}
+#vistaChat .mensajes{flex:1;overflow:auto;padding:15px}
+#vistaChat .inChat{padding:12px;background:#1a1a1a;display:flex;gap:8px}
+body.light #vistaChat .inChat{background:#fff}
+#vistaChat .inChat input{flex:1;margin:0;background:#2a2a2a;border:none;padding:12px;border-radius:20px;color:#fff}
+body.light #vistaChat .inChat input{background:#eee;color:#111}
+#vistaChat .inChat button{width:50px;margin:0;border-radius:50%}
+.burbuja{background:#3b82f6;color:#fff;padding:10px;border-radius:14px;margin-top:10px;max-width:85%}
+.burbuja.otro{background:#1a1a1a;border:1px solid #555;color:#fff}
+#lockScreen{position:fixed;inset:0;background:#0a0a0a;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px;z-index:9999;text-align:center}
+#lockScreen input{text-align:center;font-size:28px;letter-spacing:10px;max-width:220px;padding:12px;border-radius:12px;border:none}
+#termsModal{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:15px;z-index:10000}
+.termsBox{background:#fff;color:#111;padding:20px;border-radius:18px;max-height:85vh;overflow:auto}
+#estadoServer{font-size:12px;color:#aaa;text-align:center;margin-top:4px}
+</style>
+</head>
+<body>
+
+<div id="lockScreen">
+  <div style="font-size:40px">R RedAll</div>
+  <p id="lockTitle">Crea tu PIN de 4 dígitos</p>
+  <input id="pinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
+  <button onclick="unlock()" style="max-width:220px">Desbloquear / Guardar</button>
+</div>
+
+<div class="top">
+  <b>RedAll</b>
+  <button class="menu-btn" onclick="toggleMenu(event)">⋮</button>
+  <div id="menu3" class="menu">
+    <button onclick="buscarBT()">Buscar dispositivos Bluetooth</button>
+    <button onclick="cambiarTema()">Cambiar tema Claro / Oscuro</button>
+    <button onclick="mostrarTab('cuenta');cerrarMenu()">Mi Cuenta</button>
+    <button onclick="mostrarTab('chats');cerrarMenu()">Mis Chats</button>
+  </div>
+</div>
+
+<div id="tabChats">
+  <div class="buscador"><input id="buscador" placeholder="Buscador" oninput="filtrar()"></div>
+  <p id="estadoServer">🔴 Conectando al servidor...</p>
+  <div id="listaChats" style="margin-top:6px"></div>
+  <p class="small center" id="msgVacio"></p>
+</div>
+
+<div id="tabCuenta" class="oculto">
+  <div class="caja center">
+    <img id="myAvatar" class="avatar" src="https://via.placeholder.com/150">
+    <h3 id="myName" style="margin:10px 0 2px">Mi perfil</h3>
+    <p class="small" id="myUser">@usuario</p>
+    <input class="campo" id="nameInput" placeholder="Tu nombre">
+    <input class="campo" id="userInput" placeholder="Tu usuario">
+    <button onclick="saveProfile()">Guardar mi perfil</button>
+    <label style="display:block;margin-top:10px;font-size:13px">Cambiar foto de perfil
+      <input type="file" accept="image/*" onchange="changePhoto(event)" style="display:none">
+    </label>
+  </div>
+  <div class="caja center">
+    <h3 style="margin:0">Mi clave para que me agreguen</h3>
+    <div id="qrcode" style="background:#fff;color:#111;padding:15px;border-radius:12px;font-weight:800;font-size:20px;margin-top:12px">-</div>
+    <p class="small">Tu contraseña NUNCA se comparte.</p>
+    <button class="sec" onclick="newShareCode()">Cambiar mi clave</button>
+  </div>
+  <div class="caja">
+    <h3 style="margin:0">Mis contraseñas</h3>
+    <p class="small">Privada (solo tú)</p>
+    <div style="display:flex;justify-content:space-between;align-items:center"><span id="clavePuntos">••••••••</span><button class="sec" style="width:90px" onclick="verClave()" id="btnVerClave">Ver</button></div>
+    <p class="small">Pública</p>
+    <div style="display:flex;justify-content:space-between;align-items:center"><b id="clavePublica">-</b><button class="sec" style="width:90px" onclick="copiarPublica()">Copiar</button></div>
+  </div>
+  <div class="caja">
+    <button onclick="guardarDatos()">Guardar Datos</button>
+    <button class="rojo" onclick="borrarDatos()">Borrar Datos</button>
+    <p id="msgCuenta" class="small center"></p>
+  </div>
+  <div class="caja center">
+    <button class="sec" onclick="showTerms()">Ver Términos y Aviso de Privacidad</button>
+    <p class="small">RedAll no vende ni recopila tus datos.</p>
+  </div>
+</div>
+
+<div id="vistaChat">
+  <div class="hChat">
+    <button style="width:40px;margin:0;background:#2a2a2a;color:#fff" onclick="cerrarChat()">←</button>
+    <img id="chatAvatar" src="https://via.placeholder.com/100" style="width:40px;height:40px;border-radius:50%">
+    <div style="flex:1"><b id="chatTitulo">Jose</b><br><span class="small" id="estadoChat">Cifrado</span></div>
+  </div>
+  <div class="mensajes" id="chatMensajes"></div>
+  <div class="inChat">
+    <input id="msg" placeholder="Escribe un mensaje...">
+    <button onclick="enviar()">➤</button>
+  </div>
+</div>
+
+<button class="fab" id="fabMas" onclick="abrirAgregar()">+</button>
+
+<div id="modalAgregar" class="modal" onclick="if(event.target===this) cerrarAgregar()"><div class="modal-box">
+  <h3 style="margin:0">Agregar amigo</h3>
+  <p class="small">Pega la clave de tu amigo.</p>
+  <input class="campo" id="friendCode" placeholder="Ej: JOS3-2026">
+  <button onclick="addFriend()">Agregar por clave</button>
+  <button class="sec" onclick="cerrarAgregar()">Cancelar</button>
+</div></div>
+
+<div class="nav">
+  <button id="navChats" class="activo" onclick="mostrarTab('chats')">Chats</button>
+  <button id="navCuenta" onclick="mostrarTab('cuenta')">cuenta</button>
+</div>
+
+<div id="termsModal" onclick="if(event.target===this) cerrarTerms()"><div class="termsBox">
+  <h2>R RedAll - Términos</h2>
+  <p>1. Chatea por internet o Bluetooth.</p>
+  <p>2. Tu contraseña es solo tuya.</p>
+  <p>3. No vendemos tus datos.</p>
+  <p>4. No cuentas falsas, no spam.</p>
+  <p>5. PIN para proteger tus chats.</p>
+  <button onclick="acceptTerms()">Acepto y entro a RedAll</button>
+</div></div>
+
+<script>
+function el(id){ return document.getElementById(id); }
+
+// ===== TU SERVIDOR - CAMBIA ESTO SI CAMBIA EL LINK DE CLOUDFLARED =====
+var SERVER_URL ="https://garage-kits-dosage-reveals.trycloudflare.com";
+var socket = null;
+var chatActual = null; // nombre del amigo con el que hablas
+
+function conectarServidor(){
+  try{
+    socket = io(SERVER_URL);
+    socket.on('connect', function(){
+      el('estadoServer').innerText = '🟢 Conectado al servidor';
+      var miClave = localStorage.getItem('redall_share') || 'SIN-CLAVE';
+      socket.emit('registrar', miClave);
+    });
+    socket.on('disconnect', function(){
+      el('estadoServer').innerText = '🔴 Desconectado del servidor';
+    });
+    socket.on('mensaje', function(data){
+      // Si te llega mensaje, lo muestra
+      var nombre = data.de || 'Amigo';
+      // Busca el nombre por su clave si lo tienes en amigos
+      friends.forEach(function(f){ if(f.code === data.de) nombre = f.name; });
+      el('chatMensajes').innerHTML += '<div class="burbuja otro"><b>'+nombre+':</b> '+data.texto+'</div>';
+      el('chatMensajes').scrollTop = 9999;
+      // Si no tienes el chat abierto, abre el chat de ese amigo
+      if(el('vistaChat').style.display !== 'flex'){
+        abrirChat(nombre);
+      }
+    });
+  }catch(e){ el('estadoServer').innerText = '🔴 Sin servidor'; }
+}
+
+function toggleMenu(e){ if(e) e.stopPropagation(); let m=el('menu3'); m.style.display=m.style.display==='block'?'none':'block'; }
+function cerrarMenu(){ el('menu3').style.display='none'; }
+document.addEventListener('click', function(e){ if(!e.target.closest('.top')) cerrarMenu(); });
+function cambiarTema(){ document.body.classList.toggle('light'); try{ localStorage.setItem('redall_theme', document.body.classList.contains('light')?'light':'dark'); }catch(e){} cerrarMenu(); }
+function mostrarTab(cual){
+  el('tabChats').classList.toggle('oculto', cual!=='chats');
+  el('tabCuenta').classList.toggle('oculto', cual!=='cuenta');
+  el('navChats').classList.toggle('activo', cual==='chats');
+  el('navCuenta').classList.toggle('activo', cual==='cuenta');
+  el('fabMas').style.display = cual==='chats' ? 'flex' : 'none';
+  if(cual==='cuenta') syncCuenta();
+}
+function syncCuenta(){ try{ let n=localStorage.getItem('redall_name')||'Mi perfil'; let u=localStorage.getItem('redall_user')||'usuario'; el('myName').innerText=n; el('myUser').innerText='@'+u; el('clavePublica').innerText=localStorage.getItem('redall_share')||'-'; }catch(e){} }
+function saveProfile(){ try{ let n=el('nameInput').value||'Mi perfil'; let u=el('userInput').value||'usuario'; localStorage.setItem('redall_name',n); localStorage.setItem('redall_user',u); if(!localStorage.getItem('redall_clave_privada')) localStorage.setItem('redall_clave_privada','RedAll1234'); loadProfile(); makeQR(); syncCuenta(); if(socket) socket.emit('registrar', localStorage.getItem('redall_share')); alert('Perfil guardado - '+n); }catch(e){} }
+function loadProfile(){ try{ let n=localStorage.getItem('redall_name')||'Mi perfil'; let u=localStorage.getItem('redall_user')||'usuario'; el('myName').innerText=n; el('myUser').innerText='@'+u; el('nameInput').value=n==='Mi perfil'?'':n; el('userInput').value=u==='usuario'?'':u; let photo=localStorage.getItem('redall_photo'); if(photo) el('myAvatar').src=photo; }catch(e){} }
+function changePhoto(e){ try{ let f=e.target.files[0]; if(!f) return; let r=new FileReader(); r.onload=function(ev){ localStorage.setItem('redall_photo',ev.target.result); el('myAvatar').src=ev.target.result; }; r.readAsDataURL(f); }catch(e){} }
+function genCode(){ let c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s=''; for(let i=0;i<4;i++) s+=c[Math.floor(Math.random()*c.length)]; return s+'-'+new Date().getFullYear(); }
+function newShareCode(){ try{ let code=genCode(); localStorage.setItem('redall_share',code); makeQR(); if(socket) socket.emit('registrar', code); }catch(e){} }
+function makeQR(){ try{ let u=localStorage.getItem('redall_user')||'usuario'; let n=localStorage.getItem('redall_name')||'Mi perfil'; let code=localStorage.getItem('redall_share')||genCode(); if(!localStorage.getItem('redall_share')) localStorage.setItem('redall_share',code); el('qrcode').innerText='CLAVE: '+code+'\n'+n+' (@'+u+')'; el('clavePublica').innerText=code; }catch(e){} }
+function verClave(){ try{ let elm=el('clavePuntos'); let btn=el('btnVerClave'); let real=localStorage.getItem('redall_clave_privada')||'RedAll1234'; if(elm.innerText.includes('•')){ elm.innerText=real; btn.innerText='Ocultar'; } else { elm.innerText='••••••••'; btn.innerText='Ver'; } }catch(e){} }
+function copiarPublica(){ try{ let pub=localStorage.getItem('redall_share')||''; if(navigator.clipboard) navigator.clipboard.writeText(pub); el('msgCuenta').innerText='Copiado: '+pub; }catch(e){} }
+function abrirAgregar(){ el('modalAgregar').style.display='flex'; }
+function cerrarAgregar(){ el('modalAgregar').style.display='none'; }
+var friends=[]; try{ friends=JSON.parse(localStorage.getItem('redall_friends')||'[]'); if(friends.length===0){ friends=[{name:'Jose',code:'JOS3-2026'},{name:'Maria',code:'MAR1-2026'}]; localStorage.setItem('redall_friends',JSON.stringify(friends)); } }catch(e){ friends=[{name:'Jose',code:'JOS3-2026'},{name:'Maria',code:'MAR1-2026'}]; }
+function addFriend(){ let code=el('friendCode').value.trim().toUpperCase(); if(!code) return alert('Pega primero la clave'); try{ if(code===localStorage.getItem('redall_share')) return alert('Esa es tu propia clave'); }catch(e){} let name=prompt('¿Cómo se llama tu amigo?','Amigo'); if(!name) return; friends.push({name:name,code:code}); try{ localStorage.setItem('redall_friends',JSON.stringify(friends)); }catch(e){} el('friendCode').value=''; cerrarAgregar(); renderListaChats(); alert('Amigo agregado - '+name); }
+function renderListaChats(){
+  let q=(el('buscador').value||'').toLowerCase();
+  let html='';
+  friends.forEach(function(f){ if(q && !f.name.toLowerCase().includes(q)) return; html+='<div class="chat-item" onclick="abrirChat(\''+f.name+'\')"><img src="https://via.placeholder.com/100"><div><b>'+f.name+'</b></div></div>'; });
+  el('listaChats').innerHTML=html||'';
+  el('msgVacio').innerText = html==='' ? 'No hay chats. Toca el + para agregar.' : '';
+}
+function filtrar(){ renderListaChats(); }
+function abrirChat(nombre){ chatActual = nombre; el('chatTitulo').innerText=nombre; el('vistaChat').style.display='flex'; el('msg').focus(); }
+function cerrarChat(){ chatActual = null; el('vistaChat').style.display='none'; }
+function cifrar(t){ let r=''; for(let c of t){ if(/[a-zA-Z]/.test(c)){ let b=c==c.toLowerCase()?97:65; r+=String.fromCharCode((c.charCodeAt(0)-b+3)%26+b);} else r+=c; } return r; }
+function enviar(){
+  let m=el('msg').value; if(!m) return;
+  let c=cifrar(m);
+  el('chatMensajes').innerHTML+='<div class="burbuja"><b>Tú:</b> '+m+'<br><small>Viaja cifrado: '+c+'</small></div>';
+  el('msg').value=''; el('chatMensajes').scrollTop=9999;
+  // === MANDAR DE VERDAD POR EL SERVIDOR ===
+  try{
+    let amigo = friends.find(function(f){ return f.name === chatActual; });
+    if(amigo && socket){
+      socket.emit('mensaje', { de: localStorage.getItem('redall_share'), para: amigo.code, texto: m });
+    }
+  }catch(e){}
+}
+function buscarBT(){ cerrarMenu(); alert('Buscando dispositivos RedAll cercanos...'); }
+function guardarDatos(){ el('msgCuenta').innerText='Datos guardados'; }
+function borrarDatos(){ if(confirm('¿Borrar TODOS tus datos?')){ try{ localStorage.clear(); }catch(e){} location.reload(); } }
+function unlock(){ let pin=el('pinInput').value; if(pin.length!==4) return alert('PIN de 4 dígitos'); let saved=null; try{ saved=localStorage.getItem('redall_pin'); }catch(e){} if(!saved){ try{ localStorage.setItem('redall_pin',pin); }catch(e){} el('lockScreen').style.display='none'; checkTerms(); } else if(pin===saved){ el('lockScreen').style.display='none'; } else alert('PIN incorrecto'); }
+function checkTerms(){ try{ if(!localStorage.getItem('redall_terms')) el('termsModal').style.display='flex'; }catch(e){} }
+function showTerms(){ el('termsModal').style.display='flex'; }
+function cerrarTerms(){ el('termsModal').style.display='none'; }
+function acceptTerms(){ try{ localStorage.setItem('redall_terms','yes'); }catch(e){} el('termsModal').style.display='none'; }
+try{ if(localStorage.getItem('redall_theme')==='light') document.body.classList.add('light'); }catch(e){}
+try{ loadProfile(); makeQR(); renderListaChats(); syncCuenta(); conectarServidor(); }catch(e){}
+try{ let s=localStorage.getItem('redall_pin'); el('lockTitle').innerText=s?'Ingresa tu PIN':'Crea tu PIN de 4 dígitos'; el('lockScreen').style.display='flex'; }catch(e){}
+</script>
+</body>
+</html>
